@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fruit Ripeness Grading | ResNet152 & Ordinal Learning</title>
+<style>
+:root{
+ --ink:#252923;--ink2:#343a31;--paper:#f4f1e8;--paper2:#e9e5d9;--sage:#87977c;
+ --sage2:#aab79a;--moss:#52664c;--lime:#d5dfbd;--clay:#c8795c;--gold:#c5a15a;
+ --muted:#70766b;--line:#d6d2c6;--white:#fffdf7;--shadow:0 18px 45px rgba(37,41,35,.10);
+}
+*{box-sizing:border-box} html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.6}
+a{color:inherit;text-decoration:none} button{font:inherit}
+.topbar{position:sticky;top:0;z-index:50;background:rgba(244,241,232,.92);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nav{max-width:1220px;margin:auto;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.brand{font-size:.78rem;font-weight:850;letter-spacing:.12em;text-transform:uppercase}
+.brand span{color:var(--moss)}
+.navlinks{display:flex;gap:18px;flex-wrap:wrap;font-size:.78rem;color:var(--muted);font-weight:650}
+.navlinks a:hover{color:var(--clay)}
+.progress{height:3px;background:var(--paper2)}.progress i{display:block;height:100%;width:0;background:var(--clay);transition:width .15s}
+.wrap{max-width:1220px;margin:auto;padding:0 24px}
+.hero{min-height:650px;background:var(--ink);color:var(--white);position:relative;overflow:hidden;display:flex;align-items:center}
+.hero:before{content:"";position:absolute;width:620px;height:620px;border:1px solid rgba(213,223,189,.16);border-radius:50%;right:-80px;top:-110px}
+.hero:after{content:"";position:absolute;width:430px;height:430px;border:1px solid rgba(213,223,189,.13);border-radius:50%;right:15px;top:-15px}
+.hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:50px;align-items:center;position:relative;z-index:2;padding-top:75px;padding-bottom:75px}
+.eyebrow{font-size:.72rem;letter-spacing:.18em;text-transform:uppercase;color:var(--sage2);font-weight:800}
+h1{font-size:clamp(2.8rem,6vw,5.5rem);line-height:.99;letter-spacing:-.055em;margin:22px 0 22px;max-width:760px}
+h1 em{font-style:normal;color:var(--lime)}
+.hero p{max-width:650px;color:#d0d4c9;font-size:1.05rem}
+.hero-meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:30px}
+.pill{border:1px solid rgba(255,255,255,.2);padding:7px 12px;border-radius:30px;font-size:.75rem;color:#e8ebdf}
+.hero-art{position:relative;min-height:370px;display:grid;place-items:center}
+.ring{width:300px;height:300px;border-radius:50%;border:1px solid rgba(213,223,189,.35);display:grid;place-items:center;position:relative}
+.ring:before,.ring:after{content:"";position:absolute;border-radius:50%;border:1px solid rgba(213,223,189,.25)}
+.ring:before{inset:25px}.ring:after{inset:55px}
+.fruit{font-size:6.5rem;filter:drop-shadow(0 20px 20px rgba(0,0,0,.25));z-index:2;animation:float 4s ease-in-out infinite}
+.orbit{position:absolute;width:13px;height:13px;background:var(--clay);border-radius:50%;top:20px;left:45px;box-shadow:0 0 0 8px rgba(200,121,92,.15);animation:orbit 8s linear infinite}
+.hero-note{position:absolute;bottom:5px;right:0;background:#353d32;border:1px solid #56614f;padding:14px 18px;border-radius:14px;font-size:.78rem;color:#e8ebdf}
+@keyframes float{50%{transform:translateY(-13px) rotate(2deg)}}@keyframes orbit{to{transform:rotate(360deg) translateX(145px) rotate(-360deg)}}
+section{padding:86px 0;border-bottom:1px solid var(--line)}
+.section-head{display:flex;justify-content:space-between;align-items:end;gap:30px;margin-bottom:35px}
+.kicker{font-size:.7rem;text-transform:uppercase;letter-spacing:.16em;color:var(--clay);font-weight:850}
+h2{font-size:clamp(2rem,4vw,3.2rem);line-height:1.05;letter-spacing:-.045em;margin:8px 0 0}
+.lead{max-width:570px;color:var(--muted);margin:0}
+.grid{display:grid;gap:18px}.g4{grid-template-columns:repeat(4,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:repeat(2,1fr)}
+.card{background:var(--white);border:1px solid var(--line);border-radius:18px;padding:23px;box-shadow:0 7px 22px rgba(37,41,35,.035)}
+.card.dark{background:var(--ink2);color:var(--white);border-color:var(--ink2)}
+.metric{font-size:2.25rem;line-height:1;font-weight:850;letter-spacing:-.05em;color:var(--moss)}
+.metric.clay{color:var(--clay)}.metric-label{font-size:.82rem;color:var(--muted);margin-top:9px}.dark .metric-label{color:#c5cbbd}
+.card h3{font-size:1rem;margin:0 0 8px}.card p{margin:0;color:var(--muted);font-size:.9rem}.dark p{color:#d0d4c9}
+.class-row{display:grid;grid-template-columns:110px 1fr 48px;gap:14px;align-items:center;margin:17px 0;font-size:.85rem}
+.bar{height:12px;background:var(--paper2);border-radius:20px;overflow:hidden}.bar span{height:100%;display:block;border-radius:20px;transform-origin:left;animation:grow 1.3s ease both}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.c1{background:#718b68}.c2{background:#a9b47c}.c3{background:#c5a15a}.c4{background:#c8795c}
+.split{display:flex;height:16px;border-radius:20px;overflow:hidden;margin:16px 0 8px}.split span:nth-child(1){background:var(--moss);width:70%}.split span:nth-child(2){background:var(--gold);width:15%}.split span:nth-child(3){background:var(--clay);width:15%}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:.78rem;color:var(--muted)}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.pipeline{background:var(--ink);border-radius:22px;padding:28px;color:var(--white);overflow:hidden}
+.pipeline-top{display:flex;justify-content:space-between;gap:20px;align-items:center;margin-bottom:24px}.pipeline-top p{color:#c6cbbf;margin:0;font-size:.85rem}
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;align-items:stretch}
+.node{background:#343d32;border:1px solid #59644f;border-radius:14px;padding:17px 13px;min-height:145px;position:relative}
+.node strong{display:block;font-size:.85rem;color:var(--lime);margin-bottom:8px}.node small{color:#d0d4c9;line-height:1.45;display:block}
+.node:not(:last-child):after{content:"";position:absolute;right:-13px;top:50%;width:14px;height:2px;background:var(--clay);z-index:2}
+.flowline{height:4px;background:#59644f;margin:24px 0 0;position:relative;border-radius:10px;overflow:hidden}
+.flowline:after{content:"";position:absolute;left:-12%;top:0;width:12%;height:100%;background:var(--lime);box-shadow:0 0 14px var(--lime);animation:travel 3s linear infinite}
+@keyframes travel{to{left:100%}}
+.pulse{width:9px;height:9px;border-radius:50%;background:var(--clay);position:absolute;top:50%;left:0;transform:translateY(-50%);animation:travelDot 4s linear infinite}
+@keyframes travelDot{to{left:calc(100% - 9px)}}
+.classline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:18px}
+.stage{padding:10px 14px;border-radius:10px;background:var(--paper2);font-weight:800;font-size:.82rem}
+.arrow{color:var(--clay);font-weight:900}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.tab{border:1px solid var(--line);background:transparent;color:var(--muted);padding:9px 14px;border-radius:30px;cursor:pointer;font-size:.82rem;font-weight:750}
+.tab.active{background:var(--moss);color:white;border-color:var(--moss)}
+.tabpanel{display:none}.tabpanel.active{display:block;animation:fadein .3s ease}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.arch{display:grid;grid-template-columns:1fr 38px 1.3fr 38px 1fr 38px 1fr;align-items:center;gap:8px}
+.archbox{background:var(--paper2);border:1px solid var(--line);border-radius:14px;padding:18px 12px;text-align:center;min-height:110px;display:flex;flex-direction:column;justify-content:center}
+.archbox b{font-size:.82rem}.archbox small{font-size:.73rem;color:var(--muted);margin-top:7px}.archarrow{text-align:center;color:var(--clay);font-size:1.5rem;font-weight:900}
+.code{background:#222820;color:#e7eadf;border-radius:16px;padding:22px;overflow:auto;font: .79rem/1.7 ui-monospace,SFMono-Regular,Consolas,monospace}
+.code .comment{color:#a9b99a}.code .key{color:#e6b77a}.code .str{color:#d7a58d}
+.note{border-left:4px solid var(--clay);padding:12px 16px;background:#eee8dc;color:#545b50;border-radius:0 12px 12px 0;font-size:.85rem}
+.chart-wrap{background:var(--white);border:1px solid var(--line);border-radius:18px;padding:22px}
+.chart{width:100%;height:auto;display:block}
+.chart text{font-family:inherit;fill:var(--muted);font-size:12px}
+.result-bars{display:grid;gap:18px;margin-top:18px}
+.result-row{display:grid;grid-template-columns:210px 1fr 75px;gap:12px;align-items:center;font-size:.85rem}
+.result-track{height:17px;background:var(--paper2);border-radius:20px;overflow:hidden}
+.result-track span{display:block;height:100%;border-radius:20px;background:var(--moss);animation:grow 1.4s ease}
+.result-row:nth-child(2) .result-track span{background:var(--gold)}
+.result-row:nth-child(3) .result-track span{background:var(--clay)}
+.table{width:100%;border-collapse:collapse;font-size:.88rem}.table th,.table td{padding:13px 12px;text-align:left;border-bottom:1px solid var(--line)}.table th{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.ordinal{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0}
+.ordinal button{cursor:pointer;border:1px solid var(--line);background:var(--white);border-radius:13px;padding:16px 8px;text-align:center;color:var(--ink)}
+.ordinal button.active{border:2px solid var(--moss);background:#e7ecdf}
+.ordinal b{display:block;font-size:.84rem}.ordinal code{font-size:.8rem;color:var(--moss);display:block;margin-top:6px}
+.thresholds{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.threshold{background:var(--ink2);color:white;padding:15px;border-radius:12px}.threshold small{display:block;color:#c8d0c0;font-size:.72rem}.threshold b{font-size:1rem;color:var(--lime)}
+.demo-control{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.demo-control input{accent-color:var(--moss);width:220px}
+.demo-output{font-size:1.4rem;font-weight:850;color:var(--moss)}
+.footer{background:var(--ink);color:#e9ecdf;padding:55px 0}.footer p{color:#c1c8b9;max-width:760px}
+.small{font-size:.76rem;color:var(--muted)}.tag{display:inline-block;padding:5px 9px;border-radius:30px;background:#e7ecdf;color:var(--moss);font-size:.7rem;font-weight:800;letter-spacing:.04em}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .65s ease,transform .65s ease}.reveal.visible{opacity:1;transform:none}
+@media(max-width:900px){.hero-grid{grid-template-columns:1fr}.hero-art{min-height:300px}.g4{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:1fr}.flow{grid-template-columns:1fr}.node:not(:last-child):after{right:auto;left:50%;top:auto;bottom:-14px;width:2px;height:14px}.arch{grid-template-columns:1fr}.archarrow{transform:rotate(90deg)}.section-head{display:block}.lead{margin-top:15px}}
+@media(max-width:600px){.navlinks{display:none}.g2,.g4{grid-template-columns:1fr}.result-row{grid-template-columns:1fr 65px}.result-track{grid-column:1/-1;grid-row:2}.ordinal{grid-template-columns:repeat(2,1fr)}.hero{min-height:0}.hero-grid{padding-top:65px;padding-bottom:60px}.ring{width:240px;height:240px}.fruit{font-size:5rem}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;scroll-behavior:auto!important;transition:none!important}.reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div class="topbar">
+ <div class="nav">
+  <div class="brand">FRUIT<span>LAB</span> / COMPUTER VISION</div>
+  <nav class="navlinks"><a href="#problem">Problem</a><a href="#data">Dataset</a><a href="#pipeline">Pipeline</a><a href="#model">Model</a><a href="#results">Results</a><a href="#conclusion">Conclusion</a></nav>
+ </div><div class="progress"><i id="progress"></i></div>
+</div>
+
+<header class="hero">
+ <div class="wrap hero-grid">
+  <div>
+   <div class="eyebrow">Deep learning • Image classification • Ordinal learning</div>
+   <h1>Fruit ripeness<br><em>grading</em> with ResNet152</h1>
+   <p>A visual walkthrough of a banana ripeness recognition experiment — from image preparation and residual feature learning to ordinal thresholds and test-set evaluation.</p>
+   <div class="hero-meta"><span class="pill">BananaID dataset</span><span class="pill">1,960 images</span><span class="pill">4 ordered stages</span><span class="pill">224 × 224 RGB</span></div>
+  </div>
+  <div class="hero-art"><div class="ring"><div class="orbit"></div><div class="fruit">🍌</div></div><div class="hero-note">Unripe → Half-ripe → Ripe → Overripe</div></div>
+ </div>
+</header>
+
+<main>
+<section id="problem">
+ <div class="wrap">
+  <div class="section-head"><div><div class="kicker">01 / Problem statement</div><h2>Not just four labels.<br>Four stages in a sequence.</h2></div><p class="lead">The task is to classify a banana image by ripeness. The important detail is that the labels have a natural order, so the distance between mistakes matters.</p></div>
+  <div class="grid g3">
+   <article class="card"><span class="tag">INPUT</span><h3 style="margin-top:14px">A banana image</h3><p>One RGB image is loaded, resized and passed through the image-processing pipeline.</p></article>
+   <article class="card"><span class="tag">PREDICTION</span><h3 style="margin-top:14px">A ripeness stage</h3><p>The model predicts one of four ordered stages: Unripe, Half-ripe, Ripe or Overripe.</p></article>
+   <article class="card"><span class="tag">RESEARCH QUESTION</span><h3 style="margin-top:14px">Does order help?</h3><p>Compare a standard four-class softmax model with a cumulative-threshold ordinal model.</p></article>
+  </div>
+  <div class="classline" aria-label="Ordered ripeness classes"><span class="stage">01 · Unripe</span><span class="arrow">→</span><span class="stage">02 · Half-ripe</span><span class="arrow">→</span><span class="stage">03 · Ripe</span><span class="arrow">→</span><span class="stage">04 · Overripe</span></div>
+  <div class="note" style="margin-top:22px"><b>Why ordinal?</b> Predicting Ripe instead of Half-ripe is a one-stage error. Predicting Overripe instead of Unripe is a three-stage error. Accuracy alone does not show this difference; Mean Absolute Error (MAE) does.</div>
+ </div>
+</section>
+
+<section id="data">
+ <div class="wrap">
+  <div class="section-head"><div><div class="kicker">02 / Dataset & split</div><h2>What the model learns from</h2></div><p class="lead">The notebook identifies 1,960 original BananaID images and preserves class proportions using a stratified split.</p></div>
+  <div class="grid g4">
+   <div class="card"><div class="metric">1,960</div><div class="metric-label">Total original images</div></div>
+   <div class="card"><div class="metric">4</div><div class="metric-label">Ripeness classes</div></div>
+   <div class="card"><div class="metric">224²</div><div class="metric-label">Input image resolution</div></div>
+   <div class="card"><div class="metric">16</div><div class="metric-label">Batch size</div></div>
+  </div>
+  <div class="grid g2" style="margin-top:18px">
+   <div class="card">
+    <h3>Class distribution</h3><p>Counts detected by the notebook's folder-based image loader.</p>
+    <div class="class-row"><span>Unripe</span><div class="bar"><span class="c1" style="width:66.2%"></span></div><b>408</b></div>
+    <div class="class-row"><span>Half-ripe</span><div class="bar"><span class="c2" style="width:79.2%"></span></div><b>488</b></div>
+    <div class="class-row"><span>Ripe</span><div class="bar"><span class="c3" style="width:100%"></span></div><b>616</b></div>
+    <div class="class-row"><span>Overripe</span><div class="bar"><span class="c4" style="width:72.7%"></span></div><b>448</b></div>
+   </div>
+   <div class="card">
+    <h3>Stratified data split</h3><p>The same split is used for the model experiments.</p>
+    <div class="split"><span></span><span></span><span></span></div>
+    <div class="legend"><span><i class="dot" style="background:var(--moss)"></i>Train · 1,372 (70%)</span><span><i class="dot" style="background:var(--gold)"></i>Validation · 294 (15%)</span><span><i class="dot" style="background:var(--clay)"></i>Test · 294 (15%)</span></div>
+    <div style="margin-top:23px;padding-top:17px;border-top:1px solid var(--line)"><b>Why stratify?</b><p style="margin-top:6px">It keeps each ripeness class represented in similar proportions across train, validation and test sets.</p></div>
+   </div>
+  </div>
+  <p class="small" style="margin-top:14px">Notebook settings: random seed 42 · image size 224 × 224 · batch size 16 · maximum epochs 40 for the scratch experiments.</p>
+ </div>
+</section>
+
+<section id="pipeline">
+ <div class="wrap">
+  <div class="section-head"><div><div class="kicker">03 / End-to-end workflow</div><h2>Follow one image through the pipeline</h2></div><p class="lead">The moving indicator shows the direction of data flow. Each stage transforms the image or extracts information needed for prediction.</p></div>
+  <div class="pipeline">
+   <div class="pipeline-top"><div><b>IMAGE-TO-PREDICTION PIPELINE</b><p>Hover or focus each stage to inspect its role.</p></div><span class="tag" style="background:#d5dfbd;color:#252923">LIVE FLOW</span></div>
+   <div class="flow">
+    <div class="node" tabindex="0"><strong>01 · IMAGE INPUT</strong><small>Load JPG / PNG image and convert to 3-channel RGB.</small></div>
+    <div class="node" tabindex="0"><strong>02 · RESIZE</strong><small>Resize to 224 × 224 pixels for the ResNet152 input.</small></div>
+    <div class="node" tabindex="0"><strong>03 · AUGMENT</strong><small>Training only: horizontal flip, rotation, zoom and contrast.</small></div>
+    <div class="node" tabindex="0"><strong>04 · RESNET152</strong><small>Extract deep visual features through residual convolution blocks.</small></div>
+    <div class="node" tabindex="0"><strong>05 · PREDICTION</strong><small>Softmax class probabilities or three ordinal threshold scores.</small></div>
+   </div>
+   <div class="flowline"><i class="pulse"></i></div>
+   <div style="margin-top:20px;color:#d0d4c9;font-size:.8rem">Output label: <b style="color:var(--lime)">Unripe / Half-ripe / Ripe / Overripe</b></div>
+  </div>
+  <div class="grid g2" style="margin-top:18px">
+   <div class="card"><h3>Training-time augmentation</h3><p>RandomFlip(horizontal), RandomRotation(0.08), RandomZoom(0.10) and RandomContrast(0.10) are applied only to training batches.</p></div>
+   <div class="card"><h3>Evaluation safety</h3><p>Validation and test images are not augmented. The test set is held out until final evaluation.</p></div>
+  </div>
+ </div>
+</section>
+
+<section id="model">
+ <div class="wrap">
+  <div class="section-head"><div><div class="kicker">04 / Model explanation</div><h2>ResNet152: learning deeper visual features</h2></div><p class="lead">ResNet152 is a deep convolutional neural network. Residual connections help information and gradients travel through many layers.</p></div>
+  <div class="card">
+   <div class="arch">
+    <div class="archbox"><b>INPUT</b><small>224 × 224 × 3<br>RGB tensor</small></div><div class="archarrow">→</div>
+    <div class="archbox"><b>RESNET152 BACKBONE</b><small>Residual feature extraction<br>7 × 7 × 2,048 feature map</small></div><div class="archarrow">→</div>
+    <div class="archbox"><b>GLOBAL AVG POOL</b><small>Compress spatial features<br>2,048 values</small></div><div class="archarrow">→</div>
+    <div class="archbox"><b>DENSE HEAD</b><small>256 units + dropout<br>Task-specific output</small></div>
+   </div>
+   <div class="note" style="margin-top:18px"><b>Residual learning idea:</b> a block learns a residual function F(x), then adds the input x back: output = F(x) + x. This shortcut helps train very deep networks.</div>
+  </div>
+  <div class="grid g2" style="margin-top:18px">
+   <div class="card"><h3>What is transfer learning?</h3><p>Start from ImageNet-pretrained ResNet152 weights. First freeze the backbone and train the new classification head. Then unfreeze the final 30 backbone layers and fine-tune with a smaller learning rate (1e-5).</p><span class="tag" style="margin-top:14px">PRETRAINED WEIGHTS</span></div>
+   <div class="card"><h3>What does “from scratch” mean here?</h3><p>The categorical and ordinal models use ResNet152 with weights=None. Their feature extractor is initialized randomly and trained on the banana dataset.</p><span class="tag" style="margin-top:14px">RANDOM INITIALIZATION</span></div>
+  </div>
+  <div style="margin-top:28px">
+   <div class="tabs" role="tablist">
+    <button class="tab active" data-tab="transfer">Transfer learning</button>
+    <button class="tab" data-tab="categorical">Categorical baseline</button>
+    <button class="tab" data-tab="ordinal">Ordinal regression</button>
+   </div>
+   <div class="tabpanel active" id="transfer">
+    <div class="grid g2">
+     <div class="card"><h3>Two-stage training</h3><ol style="padding-left:20px;color:var(--muted);font-size:.9rem"><li>Freeze ImageNet-pretrained backbone.</li><li>Train classification head for 10 epochs.</li><li>Unfreeze only final 30 layers.</li><li>Fine-tune for up to 20 epochs at 1e-5 learning rate.</li></ol></div>
+     <pre class="code"><span class="comment"># Freeze backbone for head training</span>
+backbone.trainable = <span class="key">False</span>
+
+<span class="comment"># Fine-tune final 30 layers</span>
+backbone.trainable = <span class="key">True</span>
+<span class="key">for</span> layer <span class="key">in</span> backbone.layers[:-30]:
+    layer.trainable = <span class="key">False</span>
+
+optimizer = Adam(learning_rate=<span class="str">1e-5</span>)</pre>
+    </div>
+   </div>
+   <div class="tabpanel" id="categorical">
+    <div class="grid g2">
+     <div class="card"><h3>Four-way softmax</h3><p>The model outputs four probabilities. The class with the highest probability becomes the prediction. Sparse categorical cross-entropy is used as the loss.</p><div class="classline"><span class="stage">Unripe</span><span class="stage">Half-ripe</span><span class="stage">Ripe</span><span class="stage">Overripe</span></div></div>
+     <pre class="code">x = GlobalAveragePooling2D()(x)
+x = Dense(256, activation=<span class="str">"relu"</span>)(x)
+x = Dropout(0.5)(x)
+
+<span class="comment"># Four independent class scores</span>
+output = Dense(4,
+    activation=<span class="str">"softmax"</span>)(x)
+
+loss = SparseCategoricalCrossentropy()</pre>
+    </div>
+   </div>
+   <div class="tabpanel" id="ordinal">
+    <div class="grid g2">
+     <div class="card"><h3>Three cumulative thresholds</h3><p>Instead of four unrelated class scores, the ordinal model predicts whether the image is beyond each boundary in the ordered scale.</p><div class="thresholds" style="margin-top:16px"><div class="threshold"><small>Threshold 1</small><b>P(y &gt; Unripe)</b></div><div class="threshold"><small>Threshold 2</small><b>P(y &gt; Half-ripe)</b></div><div class="threshold"><small>Threshold 3</small><b>P(y &gt; Ripe)</b></div></div></div>
+     <pre class="code">x = GlobalAveragePooling2D()(x)
+x = Dense(256, activation=<span class="str">"relu"</span>)(x)
+x = Dropout(0.5)(x)
+
+<span class="comment"># 4 classes need 3 thresholds</span>
+output = Dense(3,
+    activation=<span class="str">"sigmoid"</span>)(x)
+
+loss = ordinal_bce_loss</pre>
+    </div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section id="ordinal">
+ <div class="wrap">
+  <div class="section-head"><div><div class="kicker">05 / Interactive concept</div><h2>How ordinal encoding works</h2></div><p class="lead">Select a ripeness stage. Watch how the label becomes a cumulative binary target for the three ordinal thresholds.</p></div>
+  <div class="card">
+   <div class="ordinal" id="ordinalButtons">
+    <button class="active" data-index="0"><b>Unripe</b><code>[0, 0, 0]</code></button>
+    <button data-index="1"><b>Half-ripe</b><code>[1, 0, 0]</code></button>
+    <button data-index="2"><b>Ripe</b><code>[1, 1, 0]</code></button>
+    <button data-index="3"><b>Overripe</b><code>[1, 1, 1]</code></button>
+   </div>
+   <div class="grid g2" style="align-items:center">
+    <div><div class="kicker">Selected target</div><div id="selectedStage" style="font-size:1.6rem;font-weight:850;margin:5px 0">Unripe</div><p id="selectedExplain" style="color:var(--muted);font-size:.9rem">The image has not crossed any of the three ripeness thresholds.</p></div>
+    <div><div class="thresholds" id="thresholdVisual"><div class="threshold"><small>Beyond Unripe?</small><b>0 · No</b></div><div class="threshold"><small>Beyond Half-ripe?</small><b>0 · No</b></div><div class="threshold"><small>Beyond Ripe?</small><b>0 · No</b></div></div></div>
+   </div>
+  </div>
+  <div class="note" style="margin-top:18px">At inference, the notebook converts the three sigmoid scores to a class by counting how many scores are at least 0.5: <b>predicted class = sum(probability ≥ 0.5)</b>.</div>
+ </div>
+</section>
+
+<section id="results">
+ <div class="wrap">
+  <div class="section-head"><div><div class="kicker">06 / Evaluation</div><h2>What the saved notebook reports</h2></div><p class="lead">The results below are taken from the test-evaluation outputs currently saved in the notebook. The ordinal evaluation cell has code, but no recorded output.</p></div>
+  <div class="grid g3">
+   <div class="card"><div class="metric">87.07%</div><div class="metric-label">Transfer learning · test accuracy</div></div>
+   <div class="card"><div class="metric">0.1361</div><div class="metric-label">Transfer learning · test MAE</div></div>
+   <div class="card"><div class="metric">76.19%</div><div class="metric-label">Categorical scratch · test accuracy</div></div>
+  </div>
+  <div class="grid g2" style="margin-top:18px">
+   <div class="chart-wrap">
+    <h3 style="margin:0 0 5px">Test accuracy</h3><p class="small">Higher is better · 294 test images</p>
+    <div class="result-bars">
+     <div class="result-row"><span>Transfer learning</span><div class="result-track"><span style="width:87.07%"></span></div><b>87.07%</b></div>
+     <div class="result-row"><span>Categorical scratch</span><div class="result-track"><span style="width:76.19%"></span></div><b>76.19%</b></div>
+     <div class="result-row"><span>Ordinal scratch</span><div class="result-track"><span style="width:0%;background:#b8b8aa"></span></div><b>Pending</b></div>
+    </div>
+   </div>
+   <div class="chart-wrap">
+    <h3 style="margin:0 0 5px">Mean Absolute Error</h3><p class="small">Lower is better · average class-distance error</p>
+    <div class="result-bars">
+     <div class="result-row"><span>Transfer learning</span><div class="result-track"><span style="width:45.4%"></span></div><b>0.1361</b></div>
+     <div class="result-row"><span>Categorical scratch</span><div class="result-track"><span style="width:87.3%"></span></div><b>0.2619</b></div>
+     <div class="result-row"><span>Ordinal scratch</span><div class="result-track"><span style="width:0%;background:#b8b8aa"></span></div><b>Pending</b></div>
+    </div>
+   </div>
+  </div>
+  <div class="card" style="margin-top:18px">
+   <h3>Transfer-learning classification report</h3>
+   <div style="overflow-x:auto">
+    <table class="table"><thead><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1-score</th><th>Support</th></tr></thead><tbody>
+     <tr><td>Unripe</td><td>0.9444</td><td>0.8361</td><td>0.8870</td><td>61</td></tr>
+     <tr><td>Half-ripe</td><td>0.8026</td><td>0.8243</td><td>0.8133</td><td>74</td></tr>
+     <tr><td>Ripe</td><td>0.8851</td><td>0.8370</td><td>0.8603</td><td>92</td></tr>
+     <tr><td>Overripe</td><td>0.8701</td><td>1.0000</td><td>0.9306</td><td>67</td></tr>
+     <tr><th>Macro average</th><th>0.8756</th><th>0.8743</th><th>0.8728</th><th>294</th></tr>
+    </tbody></table>
+   </div>
+  </div>
+  <div class="note" style="margin-top:18px"><b>Important interpretation:</b> Transfer learning currently has the strongest recorded test metrics. This does not establish whether ordinal regression is better or worse: run the ordinal evaluation cell and final comparison cells before making that claim.</div>
+ </div>
+</section>
+
+<section id="inference">
+ <div class="wrap">
+  <div class="section-head"><div><div class="kicker">07 / Prediction demo</div><h2>From model scores to a label</h2></div><p class="lead">The notebook includes a single-image prediction function. This interactive example demonstrates how a four-class softmax result is read.</p></div>
+  <div class="grid g2">
+   <div class="card dark">
+    <div class="kicker" style="color:var(--sage2)">Example output from notebook</div>
+    <div style="font-size:1.6rem;font-weight:850;margin:10px 0">Predicted: <span style="color:#e5b17e">Overripe</span></div>
+    <p>For the sample image named <b>image.jpg</b>, the saved output reports an Overripe probability of 92.51%.</p>
+    <div style="margin-top:20px"><div class="class-row"><span>Unripe</span><div class="bar"><span class="c1" style="width:0.01%"></span></div><b>0.00%</b></div>
+    <div class="class-row"><span>Half-ripe</span><div class="bar"><span class="c2" style="width:.02%"></span></div><b>0.02%</b></div>
+    <div class="class-row"><span>Ripe</span><div class="bar"><span class="c3" style="width:7.47%"></span></div><b>7.47%</b></div>
+    <div class="class-row"><span>Overripe</span><div class="bar"><span class="c4" style="width:92.51%"></span></div><b>92.51%</b></div></div>
+   </div>
+   <div class="card">
+    <h3>Try the ordinal decoding rule</h3><p>Move the threshold scores to see how many are at least 0.5. This is a conceptual decoder, not a live model prediction.</p>
+    <div style="margin-top:20px">
+     <label>Threshold 1 · P(y &gt; Unripe): <b id="v1">0.82</b></label><input id="t1" type="range" min="0" max="100" value="82" style="width:100%">
+     <label>Threshold 2 · P(y &gt; Half-ripe): <b id="v2">0.71</b></label><input id="t2" type="range" min="0" max="100" value="71" style="width:100%">
+     <label>Threshold 3 · P(y &gt; Ripe): <b id="v3">0.18</b></label><input id="t3" type="range" min="0" max="100" value="18" style="width:100%">
+     <div style="margin-top:18px;padding:17px;background:#e7ecdf;border-radius:14px"><div class="small">Decoded ordinal class</div><div class="demo-output" id="demoClass">Ripe · class 2</div><div class="small" id="demoLogic">2 of 3 thresholds are ≥ 0.5</div></div>
+    </div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section id="conclusion">
+ <div class="wrap">
+  <div class="section-head"><div><div class="kicker">08 / Conclusion</div><h2>What this experiment tells us</h2></div><p class="lead">The project creates a reproducible comparison between conventional multiclass prediction and an ordinal formulation for ordered ripeness labels.</p></div>
+  <div class="grid g3">
+   <div class="card"><div class="metric">01</div><h3 style="margin-top:10px">Dataset pipeline</h3><p>1,960 images are mapped to four stages and split into train, validation and test sets.</p></div>
+   <div class="card"><div class="metric">02</div><h3 style="margin-top:10px">Model comparison</h3><p>Transfer learning and categorical-from-scratch test results are recorded; the ordinal evaluation remains to be run.</p></div>
+   <div class="card"><div class="metric">03</div><h3 style="margin-top:10px">Ordinal insight</h3><p>MAE complements accuracy because it measures how far the predicted stage is from the true stage.</p></div>
+  </div>
+  <div class="note" style="margin-top:22px"><b>Next notebook steps:</b> run Cell 44 for ordinal test metrics, Cell 46 for the three-model comparison, and Cell 48 for the error-distance summary. Then replace the pending values with the actual outputs.</div>
+ </div>
+</section>
+</main>
+
+<footer class="footer">
+ <div class="wrap">
+  <div class="eyebrow">Fruit Ripeness Grading · ResNet152</div>
+  <h2 style="color:#f4f1e8;margin-top:12px">Thank you.</h2>
+  <p>Project walkthrough based on the supplied BananaID / ResNet152 Google Colab notebook. Dataset and model metrics shown here reflect the outputs currently saved in that notebook.</p>
+  <div class="small" style="color:#aeb7a6">Implementation stack: Python · TensorFlow / Keras · ResNet152 · NumPy · Pandas · scikit-learn · Matplotlib</div>
+ </div>
+</footer>
+<script>
+// Scroll progress + reveal-on-scroll
+const progress=document.getElementById('progress');
+window.addEventListener('scroll',()=>{const max=document.documentElement.scrollHeight-innerHeight;progress.style.width=(max>0?scrollY/max*100:0)+'%'});
+const io=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');io.unobserve(e.target)}}),{threshold:.12});
+document.querySelectorAll('.card,.pipeline,.chart-wrap,.section-head').forEach(el=>{el.classList.add('reveal');io.observe(el)});
+// Model tabs
+document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{
+ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b===btn));
+ document.querySelectorAll('.tabpanel').forEach(p=>p.classList.toggle('active',p.id===btn.dataset.tab));
+}));
+// Ordinal encoding selector
+const names=['Unripe','Half-ripe','Ripe','Overripe'];
+const explanations=[
+ 'The image has not crossed any of the three ripeness thresholds.',
+ 'The image is beyond Unripe, but not beyond Half-ripe or Ripe.',
+ 'The image is beyond Unripe and Half-ripe, but not beyond Ripe.',
+ 'The image is beyond all three thresholds: Unripe, Half-ripe and Ripe.'
+];
+document.querySelectorAll('#ordinalButtons button').forEach(btn=>btn.addEventListener('click',()=>{
+ const n=Number(btn.dataset.index), bits=[0,1,2].map(i=>i<n?1:0);
+ document.querySelectorAll('#ordinalButtons button').forEach(b=>b.classList.toggle('active',b===btn));
+ document.getElementById('selectedStage').textContent=names[n];
+ document.getElementById('selectedExplain').textContent=explanations[n];
+ document.getElementById('thresholdVisual').innerHTML=bits.map((v,i)=>`<div class="threshold"><small>${['Beyond Unripe?','Beyond Half-ripe?','Beyond Ripe?'][i]}</small><b>${v} · ${v?'Yes':'No'}</b></div>`).join('');
+}));
+// Ordinal score decoder
+function updateDecoder(){
+ const vals=[1,2,3].map(i=>Number(document.getElementById('t'+i).value)/100);
+ vals.forEach((v,i)=>document.getElementById('v'+(i+1)).textContent=v.toFixed(2));
+ const cls=vals.filter(v=>v>=.5).length;
+ document.getElementById('demoClass').textContent=names[cls]+' · class '+cls;
+ document.getElementById('demoLogic').textContent=cls+' of 3 thresholds are ≥ 0.5';
+}
+[1,2,3].forEach(i=>document.getElementById('t'+i).addEventListener('input',updateDecoder));
+</script>
+</body>
+</html>
